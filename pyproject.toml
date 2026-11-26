@@ -11,6 +11,9 @@ dependencies = [
     "sqlmodel>=0.0.24",
     "apscheduler>=3.10,<4",
     "python-dateutil>=2.9",
+    # Used directly for Microsoft Graph (meeting transcripts); both already come with the Teams SDK.
+    "msal>=1.30",
+    "httpx2>=2.16,<3",
 ]
 
 [project.optional-dependencies]
