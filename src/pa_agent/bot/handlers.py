@@ -10,6 +10,7 @@ from typing import Any
 from microsoft_teams.api import InstalledActivity, MessageActivity
 from microsoft_teams.apps import ActivityContext, App
 
+from ..calls.commands import add_call, list_calls, remove_call
 from ..config import Settings
 from ..db import repo
 from ..eta.capture import ack_text, capture_eta
@@ -211,6 +212,13 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
                 await ctx.send(await reschedule(cmd.args, activity.from_.aad_object_id, llm, settings))
 
             spawn(run_reschedule(), "reschedule")
+        elif cmd.name == "addcall":
+            mentioned = await enrich_mentions(mentioned_accounts(activity), member_lookup(ctx))
+            await ctx.send(add_call(text, activity, mentioned, settings))
+        elif cmd.name == "calls":
+            await ctx.send(list_calls(settings))
+        elif cmd.name == "removecall":
+            await ctx.send(remove_call(cmd.args, activity.from_.aad_object_id, settings))
         elif cmd.name == "assign":
             spawn(_assign(ctx, app, text, llm, settings), "assign")
         elif cmd.name == "eod":

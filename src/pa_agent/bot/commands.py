@@ -17,10 +17,12 @@ HELP_TEXT = (
     "- **done <id>**: mark a task as finished (or just reply **done** in the thread)\n"
     "- **reschedule <id> <when>**: change a deadline, e.g. _reschedule 12 Monday noon_\n"
     "- **cancel <id>**: drop a task that's no longer needed\n"
+    "- **addcall <name> every <day> <time> with @people**: weekly client call; I DM a brief before it\n"
+    "- **calls** / **removecall <id>**: list or remove client calls\n"
     "- **eod**: (admins) run the end-of-day follow-up now\n\n"
     "When someone writes an ETA like _\"I'll share the build by 5pm\"_ in a chat or channel I'm in, "
     "I track it and follow up at end of day if it's overdue.\n\n"
-    "_Coming soon: client-call reminders and MOMs._"
+    "_Coming soon: MOMs._"
 )
 
 
@@ -33,6 +35,7 @@ class Command:
 _KNOWN = {
     "help", "whoami", "ping", "hello", "hi", "aicheck",
     "done", "mytasks", "tasks", "eod", "assign", "reschedule", "cancel",
+    "addcall", "calls", "removecall",
 }
 _ALIASES = {"hello": "help", "hi": "help"}
 

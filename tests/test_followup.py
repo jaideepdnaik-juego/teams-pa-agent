@@ -140,8 +140,8 @@ async def test_admin_summary_when_nothing_overdue(people, settings):
 def test_scheduler_runs_sweep_at_eod_on_workdays():
     settings = Settings(_env_file=None, EOD_TIME="19:15", WORKDAYS="mon-fri")
     sched = build_scheduler(FakeApp(), settings)
-    [job] = sched.get_jobs()
-    assert job.id == "eod-sweep"
+    job = sched.get_job("eod-sweep")
+    assert {j.id for j in sched.get_jobs()} == {"eod-sweep", "call-reminders"}
     # From Fri 27 Nov 20:00 IST the next run is Mon 30 Nov 19:15 IST.
     nxt = job.trigger.get_next_fire_time(None, datetime(2026, 11, 27, 20, 0, tzinfo=settings.tz))
     assert nxt.date().isoformat() == "2026-11-30" and nxt.time() == time(19, 15)

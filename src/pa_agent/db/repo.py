@@ -7,7 +7,7 @@ from datetime import datetime
 from sqlmodel import select
 
 from .engine import get_session
-from .models import Conversation, Person, Task, TaskStatus, utcnow
+from .models import ClientCall, Conversation, Person, Task, TaskStatus, utcnow
 
 
 def upsert_person(
@@ -147,3 +147,52 @@ def count_open_due_after(cutoff_utc: datetime) -> int:
     with get_session() as s:
         q = select(Task).where(Task.status == TaskStatus.OPEN, Task.due_at > cutoff_utc)
         return len(s.exec(q).all())
+
+
+def add_call(call: ClientCall) -> ClientCall:
+    with get_session() as s:
+        s.add(call)
+        s.commit()
+        s.refresh(call)
+        return call
+
+
+def get_call(call_id: int) -> ClientCall | None:
+    with get_session() as s:
+        return s.get(ClientCall, call_id)
+
+
+def active_calls() -> list[ClientCall]:
+    with get_session() as s:
+        q = select(ClientCall).where(ClientCall.active == True).order_by(ClientCall.weekday, ClientCall.start_time)  # noqa: E712
+        return list(s.exec(q).all())
+
+
+def deactivate_call(call_id: int) -> None:
+    with get_session() as s:
+        c = s.get(ClientCall, call_id)
+        if c:
+            c.active = False
+            s.add(c)
+            s.commit()
+
+
+def mark_call_reminded(call_id: int, at: datetime) -> None:
+    with get_session() as s:
+        c = s.get(ClientCall, call_id)
+        if c:
+            c.last_reminded_at = at
+            s.add(c)
+            s.commit()
+
+
+def open_tasks_in_conversation(conversation_id: str) -> list[Task]:
+    with get_session() as s:
+        q = select(Task).where(Task.status == TaskStatus.OPEN, Task.conversation_id == conversation_id)
+        return list(s.exec(q.order_by(Task.due_at.is_(None), Task.due_at, Task.id)).all())
+
+
+def open_tasks_for_owners(owner_aad_ids: list[str]) -> list[Task]:
+    with get_session() as s:
+        q = select(Task).where(Task.status == TaskStatus.OPEN, Task.owner_aad_id.in_(owner_aad_ids))
+        return list(s.exec(q.order_by(Task.due_at.is_(None), Task.due_at, Task.id)).all())

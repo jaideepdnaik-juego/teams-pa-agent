@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # Extractions below this confidence (0-1) are ignored.
     eta_min_confidence: float = Field(default=0.7, alias="ETA_MIN_CONFIDENCE")
 
+    # --- Client calls ---
+    # How long before a weekly client call the attendees get their reminder DM.
+    call_remind_minutes: int = Field(default=30, alias="CALL_REMIND_MINUTES")
+
     # --- Storage ---
     database_url: str = Field(default="sqlite:///./data/pa_agent.db", alias="DATABASE_URL")
 
