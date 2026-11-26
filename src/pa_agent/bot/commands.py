@@ -10,8 +10,12 @@ HELP_TEXT = (
     "- **help**: show this message\n"
     "- **whoami**: show your Teams IDs (useful for setup)\n"
     "- **ping**: check that I'm alive\n"
-    "- **aicheck**: check that my Claude connection works\n\n"
-    "_More is coming soon: ETA follow-ups, client-call reminders, MOMs and task assignment._"
+    "- **aicheck**: check that my Claude connection works\n"
+    "- **mytasks**: list your open tasks\n"
+    "- **done <id>**: mark a task as finished (or just reply **done** in the thread)\n\n"
+    "When someone writes an ETA like _\"I'll share the build by 5pm\"_ in a chat or channel I'm in, "
+    "I track it and follow up at end of day if it's overdue.\n\n"
+    "_Coming soon: client-call reminders, MOMs and task assignment._"
 )
 
 
@@ -21,7 +25,8 @@ class Command:
     args: str = ""
 
 
-_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck"}
+_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck", "done", "mytasks", "tasks"}
+_ALIASES = {"hello": "help", "hi": "help", "tasks": "mytasks"}
 
 
 def parse_command(text: str | None) -> Command | None:
@@ -31,10 +36,10 @@ def parse_command(text: str | None) -> Command | None:
     cleaned = re.sub(r"\s+", " ", text).strip()
     if not cleaned:
         return None
+    if re.match(r"(?i)^my\s+tasks\b", cleaned):
+        return Command("mytasks")
     first, _, rest = cleaned.partition(" ")
     word = first.lower().strip("!?.,:/")
     if word in _KNOWN:
-        if word in {"hello", "hi"}:
-            word = "help"
-        return Command(word, rest.strip())
+        return Command(_ALIASES.get(word, word), rest.strip())
     return None

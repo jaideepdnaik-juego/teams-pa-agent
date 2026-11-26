@@ -15,8 +15,9 @@ from ..db import repo
 from ..eta.capture import ack_text, capture_eta
 from ..eta.extract import looks_like_commitment
 from ..llm import LLM, LLMError
-from .activity import base_conversation_id
+from .activity import base_conversation_id, thread_root
 from .commands import HELP_TEXT, parse_command
+from .task_commands import complete_by_id, complete_in_context, my_tasks_text, parse_done
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +93,29 @@ async def _capture_and_ack(
             await ctx.reply(text)
 
 
+def handle_done(activity: MessageActivity, text: str, settings: Settings, *, addressed: bool) -> str | None:
+    """Reply text for a 'done' message, or None to stay silent."""
+    is_marker, task_id = parse_done(text)
+    if not is_marker:
+        # Addressed "done <something else>", e.g. "done build": ask for the id.
+        return "Tell me which task: **done <id>**. Send **mytasks** to see the ids." if addressed else None
+    user = activity.from_.aad_object_id
+    if task_id is not None:
+        return complete_by_id(task_id, user, settings)
+    if (activity.conversation.conversation_type or "personal") == "personal":
+        reply = complete_in_context(user, settings)
+    else:
+        reply = complete_in_context(
+            user,
+            settings,
+            conversation_id=base_conversation_id(activity.conversation.id),
+            thread_id=thread_root(activity),
+        )
+    if reply is None and addressed:
+        return "You have no open tasks here. Send **mytasks** to see all of yours."
+    return reply
+
+
 def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
     @app.on_install_add
     async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
@@ -109,7 +133,11 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
         text = _clean_text(activity)
 
         if not addressed:
-            # Channel/group message not aimed at the bot: look for an ETA in it.
+            # Channel/group message not aimed at the bot: a "done" marker, or maybe an ETA.
+            if parse_done(text)[0]:
+                if reply := handle_done(activity, text, settings, addressed=False):
+                    await ctx.send(reply)
+                return
             if llm is not None and settings.eta_capture:
                 spawn(_capture_and_ack(ctx, llm, settings, addressed=False), "eta-capture")
             return
@@ -137,6 +165,10 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
             except LLMError as e:
                 log.exception("aicheck failed")
                 await ctx.send(f"❌ Claude call failed: {e}")
+        elif cmd.name == "done":
+            await ctx.send(handle_done(activity, text, settings, addressed=True))
+        elif cmd.name == "mytasks":
+            await ctx.send(my_tasks_text(activity.from_.aad_object_id, settings))
         elif cmd.name == "whoami":
             user = activity.from_
             await ctx.send(

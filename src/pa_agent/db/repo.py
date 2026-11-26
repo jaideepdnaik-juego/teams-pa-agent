@@ -80,7 +80,12 @@ def open_tasks_due_before(cutoff_utc: datetime) -> list[Task]:
 def open_tasks_for(owner_aad_id: str) -> list[Task]:
     with get_session() as s:
         q = select(Task).where(Task.status == TaskStatus.OPEN, Task.owner_aad_id == owner_aad_id)
-        return list(s.exec(q.order_by(Task.due_at)).all())
+        return list(s.exec(q.order_by(Task.due_at.is_(None), Task.due_at, Task.id)).all())
+
+
+def get_task(task_id: int) -> Task | None:
+    with get_session() as s:
+        return s.get(Task, task_id)
 
 
 def set_task_status(task_id: int, status: TaskStatus) -> Task | None:
