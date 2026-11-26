@@ -116,7 +116,7 @@ WHEN_SCHEMA: dict[str, Any] = {
 }
 
 
-def _check_due(raw: Any, sent_at_utc: datetime, tz: ZoneInfo) -> datetime | None:
+def check_due(raw: Any, sent_at_utc: datetime, tz: ZoneInfo) -> datetime | None:
     """Parse a model-provided local ISO time; None if missing, invalid, in the past or absurdly far out."""
     if not raw:
         return None
@@ -145,7 +145,7 @@ async def resolve_when(
     except LLMError:
         log.warning("Deadline resolution failed", exc_info=True)
         return None
-    return _check_due(data.get("due_at_local_iso"), sent_at_utc, tz)
+    return check_due(data.get("due_at_local_iso"), sent_at_utc, tz)
 
 
 def interpret(
@@ -163,7 +163,7 @@ def interpret(
     title = " ".join(str(data.get("task_title") or "").split())[:200]
     if not title:
         return None
-    due_utc = _check_due(data.get("due_at_local_iso"), sent_at_utc, tz)
+    due_utc = check_due(data.get("due_at_local_iso"), sent_at_utc, tz)
     if due_utc is None:
         return None
     owner = str(data.get("owner") or "").strip()
