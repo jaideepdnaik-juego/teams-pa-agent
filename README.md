@@ -45,6 +45,15 @@ appPackage/       Teams app manifest and icons
 
 ## Development
 
+Run the tests in the same Linux image the bot uses (works on Windows even where Application Control
+blocks compiled wheels in a local venv):
+
+```bash
+docker compose run --rm test
+```
+
+Or locally:
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"

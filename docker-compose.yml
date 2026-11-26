@@ -16,6 +16,16 @@ services:
       timeout: 5s
       retries: 3
 
+  # Unit tests in the same Linux image the bot runs in:  docker compose run --rm test
+  test:
+    build:
+      context: .
+      target: test
+    profiles: ["test"]
+    volumes:
+      - .:/app
+    working_dir: /app
+
   # Public HTTPS endpoint for Teams (only needed when TRANSPORT=http).
   # Start with:  docker compose --profile tunnel up -d
   tunnel:

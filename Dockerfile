@@ -1,8 +1,9 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PIP_ROOT_USER_ACTION=ignore
 
 # tini gives clean signal handling so `docker compose stop` shuts the bot down gracefully
 RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates \
@@ -12,9 +13,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certifi
 RUN useradd --create-home --uid 1000 pa
 WORKDIR /app
 
+# Install dependencies in their own layer so code changes don't reinstall them.
+# A stub package lets pip resolve the dependency list from pyproject.toml alone.
 COPY pyproject.toml README.md ./
+RUN mkdir -p src/pa_agent && touch src/pa_agent/__init__.py \
+    && pip install . && pip uninstall -y teams-pa-agent
+
+# ---- test: dependencies + dev tools; the source is mounted at /app (see the "test" compose profile)
+FROM base AS test
+RUN pip install ".[dev]" && pip uninstall -y teams-pa-agent && rm -rf src build
+CMD ["python", "-m", "pytest", "-q"]
+
+# ---- runtime (default target)
+FROM base AS runtime
 COPY src ./src
-RUN pip install .
+RUN pip install --no-deps . && rm -rf build
 
 RUN mkdir -p /data && chown pa:pa /data
 USER pa
