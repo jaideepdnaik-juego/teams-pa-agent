@@ -17,17 +17,20 @@ WORKDIR /app
 # A stub package lets pip resolve the dependency list from pyproject.toml alone.
 COPY pyproject.toml README.md ./
 RUN mkdir -p src/pa_agent && touch src/pa_agent/__init__.py \
-    && pip install . && pip uninstall -y teams-pa-agent
+    && pip install . && pip uninstall -y teams-pa-agent \
+    && rm -rf build src   # stale build/ would shadow the real source (COPY keeps old mtimes)
 
 # ---- test: dependencies + dev tools; the source is mounted at /app (see the "test" compose profile)
 FROM base AS test
-RUN pip install ".[dev]" && pip uninstall -y teams-pa-agent && rm -rf src build
+RUN mkdir -p src/pa_agent && touch src/pa_agent/__init__.py \
+    && pip install ".[dev]" && pip uninstall -y teams-pa-agent && rm -rf build src
 CMD ["python", "-m", "pytest", "-q"]
 
 # ---- runtime (default target)
 FROM base AS runtime
 COPY src ./src
-RUN pip install --no-deps . && rm -rf build
+RUN pip install --no-deps . && rm -rf build \
+    && python -c "import pa_agent.app, pa_agent; print('pa_agent', pa_agent.__version__)"
 
 RUN mkdir -p /data && chown pa:pa /data
 USER pa
