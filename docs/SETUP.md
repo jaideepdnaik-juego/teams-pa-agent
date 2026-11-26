@@ -119,6 +119,44 @@ assign release notes to Ravi Kumar            (in a 1:1 chat with the bot; deadl
   - From a 1:1 chat with the bot, they get a DM, but only if they have messaged the bot before. Otherwise the bot tells you it couldn't reach them.
 - Assigned tasks show up in their **mytasks** and get the same EOD follow-ups as ETAs. **tasks @Ravi** shows anyone's open tasks.
 
+## 9. Weekly client-call reminders
+
+Set up a call once, preferably in the project's channel or chat:
+
+```
+@PA Agent addcall Acme weekly sync every Tuesday 4pm with @Ravi @Priya
+```
+
+- `CALL_REMIND_MINUTES` (default 30) before every occurrence, **you and the people listed get a DM** with a short brief:
+  - open tasks from the chat or channel where you ran `addcall`, with overdue ones flagged,
+  - what was closed since the last call.
+
+  If you run `addcall` in a 1:1 chat with the bot, the brief shows the attendees' open tasks instead.
+- Times can be `4pm`, `4:30 pm`, `16:00` or `9.30am`. A bare `4` means 4 PM.
+- **calls** lists every call with its id. **removecall 3** removes one; only the person who added it, or an admin, can do that.
+- People only get reminder DMs once they've sent the bot **hi** in a 1:1 chat. `addcall` tells you who can't be reached yet.
+
+## 10. MOMs (minutes of meeting)
+
+**Before the meeting:**
+1. Add the bot to the meeting: open the meeting → **Apps / +** → *PA Agent*. You can also add it to the meeting chat.
+2. The organizer must **approve the permissions** Teams asks for when adding it. These are reading the meeting's details and its transcript, for that meeting only. No tenant admin is needed.
+3. Turn on **transcription** during the meeting (**More → Record and transcribe → Start transcription**). Without a transcript there are no minutes.
+
+**After the meeting:**
+- When the meeting ends, the bot checks for the transcript every 5 minutes. Teams usually publishes it within a few minutes.
+- When the transcript is ready, Claude (Sonnet) writes the **summary, decisions and action items**.
+- The bot **DMs the minutes** to:
+  - every member of the meeting chat who has messaged the bot 1:1,
+  - everyone in `PA_ADMIN_IDS`.
+
+  Set `MOM_RECIPIENTS=admins` to send them to admins only.
+- Action items whose owner is someone the bot knows become **tasks** with the usual EOD reminders (`done <id>` closes them). Others, such as client-side owners, are listed in the minutes but not tracked.
+- To get the minutes immediately, type **@PA Agent mom** in the meeting chat after the meeting. If the minutes already exist, you get a copy.
+- If no transcript appears within `MOM_GIVE_UP_HOURS` (default 3), the admins get a DM saying so. So does whoever asked with `mom`.
+
+**First time:** after this update, rebuild the app package (`python scripts/build_app_package.py`) and upload it again. The version changed to 0.2.0 and the command menu now lists the new commands.
+
 ## Troubleshooting
 
 - **No reply in Teams:** check `docker compose logs bot` and the ngrok inspector. A 401 usually means a wrong `CLIENT_ID`/`CLIENT_SECRET`/`TENANT_ID`. No request at all means the endpoint URL in the bot registration doesn't match your ngrok domain.
@@ -126,5 +164,6 @@ assign release notes to Ravi Kumar            (in a 1:1 chat with the bot; deadl
 - **`aicheck` fails with an auth error:** regenerate the token with `claude setup-token` and make sure the Agent SDK credit is claimed.
 - **ETAs in a channel are ignored:** the bot only sees un-mentioned channel/group messages if the team/chat owner approved its read permission when adding it. Check `docker compose logs bot` for "Captured ETA" lines. Run with `LOG_LEVEL=DEBUG` to see what Claude extracted from each candidate message.
 - **No EOD summary:** your ID must be in `PA_ADMIN_IDS` and you must have DMed the bot at least once. The bot logs "Admin ... has never messaged the bot 1:1" otherwise.
-- **Updating the bot:** `git pull && docker compose --profile tunnel up -d --build`. The data in `./data` is kept. There are no database migrations yet, so if an update adds a column, stop the bot and delete `data/pa_agent.db` (open tasks are lost).
+- **No minutes after a meeting:** check `docker compose logs bot` for "Meeting ended". If that line is missing, the bot wasn't in the meeting, or the organizer skipped the permission approval: remove the app from the meeting and add it again. "Graph refused access" means the transcript permission wasn't approved. "no transcript yet" until the give-up time means transcription wasn't turned on.
+- **Updating the bot:** `git pull && docker compose --profile tunnel up -d --build`. The data in `./data` is kept, and new database columns are added automatically at startup.
 - **Running the tests:** `docker compose run --rm test`.

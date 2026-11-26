@@ -7,8 +7,8 @@ An AI **project-analyst agent** for Microsoft Teams. It runs locally in Docker a
 | Feature | What happens |
 |---|---|
 | **ETA follow-ups** | Picks up commitments like "I'll share the build by 5pm" from chat, tracks them, and nudges owners at EOD if they're overdue |
-| **Client-call reminders** | Weekly reminders before recurring client calls, with a short pre-call brief of open items |
-| **MOMs** | After a Teams meeting, pulls the transcript and posts Minutes of Meeting with decisions and action items |
+| **Client-call reminders** | A DM before each recurring client call, with a short brief of open items |
+| **MOMs** | After a Teams meeting, pulls the transcript and DMs Minutes of Meeting with decisions and action items |
 | **Task assignment** | `@PA assign UI fixes to Ravi by Friday` creates the task and notifies Ravi |
 
 ## How it's built
@@ -38,8 +38,8 @@ appPackage/       Teams app manifest and icons
 - [x] Bot skeleton (help / whoami / ping / aicheck), Docker, tunnel, Teams manifest, Claude, database
 - [x] ETA capture + EOD follow-ups (`done` / `mytasks` / admin `eod`)
 - [x] Task assignment via chat (`assign` / `reschedule` / `cancel` / `tasks @someone`)
-- [ ] Weekly client-call reminders
-- [ ] MOMs from meeting transcripts
+- [x] Weekly client-call reminders by DM (`addcall` / `calls` / `removecall`)
+- [x] MOMs from meeting transcripts, by DM (automatic after meetings, or `mom`)
 
 **Get started:** see [docs/SETUP.md](docs/SETUP.md).
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
   "manifestVersion": "1.17",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "id": "${{TEAMS_APP_ID}}",
   "developer": {
     "name": "Juegostudio",
@@ -33,9 +33,14 @@
           "scopes": ["personal", "team", "groupChat"],
           "commands": [
             { "title": "help", "description": "What can PA Agent do?" },
-            { "title": "whoami", "description": "Show your Teams IDs" },
-            { "title": "ping", "description": "Check the bot is alive" },
-            { "title": "aicheck", "description": "Check the Claude connection" }
+            { "title": "mytasks", "description": "List your open tasks" },
+            { "title": "done", "description": "done <id>: mark a task as finished" },
+            { "title": "assign", "description": "assign <what> to <who> by <when>" },
+            { "title": "reschedule", "description": "reschedule <id> <when>: change a deadline" },
+            { "title": "addcall", "description": "addcall <name> every <day> <time> with @people" },
+            { "title": "calls", "description": "List weekly client calls" },
+            { "title": "mom", "description": "In a meeting chat: DM the minutes" },
+            { "title": "whoami", "description": "Show your Teams IDs" }
           ]
         }
       ]
