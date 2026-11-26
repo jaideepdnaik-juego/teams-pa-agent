@@ -33,4 +33,20 @@ appPackage/       Teams app manifest and icons
 
 ## Status
 
-🚧 Under active development. See `docs/SETUP.md` once it lands for the step-by-step install.
+🚧 Under active development.
+
+- [x] Bot skeleton (help / whoami / ping / aicheck), Docker, tunnel, Teams manifest, Claude, database
+- [ ] ETA capture + EOD follow-ups
+- [ ] Task assignment via chat
+- [ ] Weekly client-call reminders
+- [ ] MOMs from meeting transcripts
+
+**Get started:** see [docs/SETUP.md](docs/SETUP.md).
+
+## Development
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+```
