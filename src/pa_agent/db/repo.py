@@ -103,3 +103,19 @@ def record_followup(task_id: int) -> None:
             t.last_followup_at = utcnow()
             s.add(t)
             s.commit()
+
+
+def get_conversation(conv_id: str) -> Conversation | None:
+    with get_session() as s:
+        return s.get(Conversation, conv_id)
+
+
+def get_person_by_teams_id(teams_id: str) -> Person | None:
+    with get_session() as s:
+        return s.exec(select(Person).where(Person.teams_id == teams_id)).first()
+
+
+def find_task_by_source(conversation_id: str, message_id: str) -> Task | None:
+    with get_session() as s:
+        q = select(Task).where(Task.conversation_id == conversation_id, Task.source_message_id == message_id)
+        return s.exec(q).first()

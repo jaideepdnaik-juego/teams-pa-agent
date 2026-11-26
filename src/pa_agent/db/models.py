@@ -56,7 +56,8 @@ class Task(SQLModel, table=True):
     owner_aad_id: str | None = Field(default=None, index=True)
     owner_name: str = ""
     created_by_aad_id: str | None = None
-    conversation_id: str | None = Field(default=None, index=True)
+    conversation_id: str | None = Field(default=None, index=True)  # base id, without ';messageid='
+    thread_id: str | None = None  # channel reply-chain root message id, for replying in the thread
     source_message_id: str | None = None
     source: TaskSource = TaskSource.CHAT
     due_at: NaiveDatetime | None = Field(default=None, index=True)  # UTC

@@ -20,3 +20,17 @@ class FakeLLM:
     async def extract(self, prompt: str, schema: dict, *, system: str = "", tier: str = "fast") -> dict:
         self.calls.append(("extract", prompt))
         return self.data(prompt) if callable(self.data) else self.data
+
+
+class FakeContext:
+    """Just enough of microsoft_teams.apps.ActivityContext for handler logic: records what was sent."""
+
+    def __init__(self, activity):
+        self.activity = activity
+        self.sent: list[tuple[str, object]] = []
+
+    async def send(self, message):
+        self.sent.append(("send", message))
+
+    async def reply(self, message):
+        self.sent.append(("reply", message))

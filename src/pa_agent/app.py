@@ -42,7 +42,7 @@ def create_app(settings: Settings) -> tuple[App, FastAPI]:
     else:
         app = App(http_server_adapter=FastAPIAdapter(app=api), **creds)
     llm = ClaudeLLM(settings) if settings.claude_configured else None
-    register_handlers(app, llm)
+    register_handlers(app, llm, settings)
     return app, api
 
 

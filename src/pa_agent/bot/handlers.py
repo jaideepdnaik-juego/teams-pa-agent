@@ -2,16 +2,40 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from collections.abc import Coroutine
+from typing import Any
 
 from microsoft_teams.api import InstalledActivity, MessageActivity
 from microsoft_teams.apps import ActivityContext, App
 
+from ..config import Settings
 from ..db import repo
+from ..eta.capture import ack_text, capture_eta
+from ..eta.extract import looks_like_commitment
 from ..llm import LLM, LLMError
+from .activity import base_conversation_id
 from .commands import HELP_TEXT, parse_command
 
 log = logging.getLogger(__name__)
+
+_background: set[asyncio.Task] = set()
+
+
+def spawn(coro: Coroutine[Any, Any, Any], name: str) -> asyncio.Task:
+    """Run work (e.g. a model call) after the handler returns, so Teams gets its HTTP 200 quickly."""
+
+    async def guarded() -> None:
+        try:
+            await coro
+        except Exception:
+            log.exception("Background job %s failed", name)
+
+    task = asyncio.create_task(guarded(), name=name)
+    _background.add(task)
+    task.add_done_callback(_background.discard)
+    return task
 
 
 def _clean_text(activity: MessageActivity) -> str:
@@ -25,12 +49,13 @@ def remember(activity) -> None:
     """Store the user and conversation so the bot can message them proactively later."""
     try:
         conv = activity.conversation
+        conv_id = base_conversation_id(conv.id)
         ctype = conv.conversation_type or "personal"
         cd = activity.channel_data
         team = getattr(cd, "team", None) if cd else None
         channel = getattr(cd, "channel", None) if cd else None
         repo.upsert_conversation(
-            conv.id,
+            conv_id,
             ctype,
             name=getattr(conv, "name", None) or getattr(channel, "name", None),
             team_id=getattr(team, "id", None),
@@ -43,13 +68,31 @@ def remember(activity) -> None:
                 user.aad_object_id,
                 user.name or "",
                 teams_id=user.id,
-                personal_conversation_id=conv.id if ctype == "personal" else None,
+                personal_conversation_id=conv_id if ctype == "personal" else None,
             )
     except Exception:  # never let bookkeeping break a reply
         log.exception("Failed to record conversation/person")
 
 
-def register_handlers(app: App, llm: LLM | None) -> None:
+async def _capture_and_ack(
+    ctx: ActivityContext[MessageActivity], llm: LLM, settings: Settings, *, addressed: bool
+) -> None:
+    activity = ctx.activity
+    task = await capture_eta(activity, llm, settings)
+    if task is None:
+        if addressed:
+            await ctx.send("I didn't catch that. Type **help** to see what I can do.")
+        return
+    if addressed or settings.eta_ack == "reply":
+        text = ack_text(task, activity.from_.aad_object_id, settings)
+        # In a channel, send() already lands in the thread; in chats, quote the message for context.
+        if activity.conversation.conversation_type == "channel":
+            await ctx.send(text)
+        else:
+            await ctx.reply(text)
+
+
+def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
     @app.on_install_add
     async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
         log.info("Installed in conversation %s", ctx.activity.conversation.id)
@@ -66,11 +109,17 @@ def register_handlers(app: App, llm: LLM | None) -> None:
         text = _clean_text(activity)
 
         if not addressed:
-            # Channel/group message not aimed at the bot: later used for ETA capture.
+            # Channel/group message not aimed at the bot: look for an ETA in it.
+            if llm is not None and settings.eta_capture:
+                spawn(_capture_and_ack(ctx, llm, settings, addressed=False), "eta-capture")
             return
 
         cmd = parse_command(text)
         if cmd is None:
+            # e.g. "@PA Agent I'll send the report by Friday"
+            if llm is not None and settings.eta_capture and looks_like_commitment(text):
+                spawn(_capture_and_ack(ctx, llm, settings, addressed=True), "eta-capture")
+                return
             await ctx.send("I didn't catch that. Type **help** to see what I can do.")
             return
 
