@@ -26,7 +26,7 @@ class Command:
     args: str = ""
 
 
-_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck", "done", "mytasks", "tasks", "eod"}
+_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck", "done", "mytasks", "tasks", "eod", "assign"}
 _ALIASES = {"hello": "help", "hi": "help", "tasks": "mytasks"}
 
 

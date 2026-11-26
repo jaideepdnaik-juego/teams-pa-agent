@@ -16,8 +16,10 @@ from ..eta.capture import ack_text, capture_eta
 from ..eta.extract import looks_like_commitment
 from ..eta.followup import eod_sweep
 from ..llm import LLM, LLMError
-from .activity import base_conversation_id, plain_text, thread_root
+from .activity import base_conversation_id, mentioned_accounts, plain_text, thread_root
+from .assign import assign_task
 from .commands import HELP_TEXT, parse_command
+from .people import MemberLookup, enrich_mentions
 from .task_commands import complete_by_id, complete_in_context, my_tasks_text, parse_done
 
 log = logging.getLogger(__name__)
@@ -110,6 +112,29 @@ def handle_done(activity: MessageActivity, text: str, settings: Settings, *, add
     return reply
 
 
+def member_lookup(ctx: ActivityContext[MessageActivity]) -> MemberLookup:
+    conv_id = base_conversation_id(ctx.activity.conversation.id)
+
+    async def lookup(member_id: str):
+        return await ctx.api.conversations.members(conv_id).get(member_id)
+
+    return lookup
+
+
+async def _assign(ctx: ActivityContext[MessageActivity], app: App, text: str, llm: LLM | None, settings: Settings) -> None:
+    mentioned = await enrich_mentions(mentioned_accounts(ctx.activity), member_lookup(ctx))
+    outcome = await assign_task(text, ctx.activity, mentioned, llm, settings)
+    await ctx.send(outcome.reply)
+    if outcome.dm:
+        conv_id, dm_text = outcome.dm
+        conv = repo.get_conversation(conv_id)
+        try:
+            await app.send(conv_id, dm_text, service_url=conv.service_url if conv else None)
+        except Exception:
+            log.exception("Could not DM the assignee of task #%s", outcome.task.id if outcome.task else "?")
+            await ctx.send("⚠️ I saved the task but couldn't message them. Please let them know.")
+
+
 def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
     @app.on_install_add
     async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
@@ -163,6 +188,8 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
             await ctx.send(handle_done(activity, text, settings, addressed=True))
         elif cmd.name == "mytasks":
             await ctx.send(my_tasks_text(activity.from_.aad_object_id, settings))
+        elif cmd.name == "assign":
+            spawn(_assign(ctx, app, text, llm, settings), "assign")
         elif cmd.name == "eod":
             if activity.from_.aad_object_id not in settings.admin_ids:
                 await ctx.send("Only PA admins (PA_ADMIN_IDS) can run the EOD sweep.")
