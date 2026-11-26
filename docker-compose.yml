@@ -1,0 +1,32 @@
+services:
+  bot:
+    build: .
+    container_name: pa-bot
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////data/pa_agent.db
+    volumes:
+      - ./data:/data
+    ports:
+      - "3978:3978"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3978/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Public HTTPS endpoint for Teams (only needed when TRANSPORT=http).
+  # Start with:  docker compose --profile tunnel up -d
+  tunnel:
+    image: ngrok/ngrok:latest
+    container_name: pa-tunnel
+    profiles: ["tunnel"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    command: ["http", "--url=${NGROK_DOMAIN}", "bot:3978"]
+    ports:
+      - "4040:4040"   # ngrok inspector: http://localhost:4040
+    depends_on:
+      - bot
+    restart: unless-stopped
