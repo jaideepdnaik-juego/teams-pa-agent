@@ -88,24 +88,24 @@ def get_task(task_id: int) -> Task | None:
         return s.get(Task, task_id)
 
 
-def set_task_status(task_id: int, status: TaskStatus) -> Task | None:
+def set_task_status(task_id: int, status: TaskStatus, at: datetime | None = None) -> Task | None:
     with get_session() as s:
         t = s.get(Task, task_id)
         if not t:
             return None
         t.status = status
-        t.completed_at = utcnow() if status != TaskStatus.OPEN else None
+        t.completed_at = (at or utcnow()) if status != TaskStatus.OPEN else None
         s.add(t)
         s.commit()
         return t
 
 
-def record_followup(task_id: int) -> None:
+def record_followup(task_id: int, at: datetime | None = None) -> None:
     with get_session() as s:
         t = s.get(Task, task_id)
         if t:
             t.followups_sent += 1
-            t.last_followup_at = utcnow()
+            t.last_followup_at = at or utcnow()
             s.add(t)
             s.commit()
 
@@ -124,3 +124,15 @@ def find_task_by_source(conversation_id: str, message_id: str) -> Task | None:
     with get_session() as s:
         q = select(Task).where(Task.conversation_id == conversation_id, Task.source_message_id == message_id)
         return s.exec(q).first()
+
+
+def tasks_completed_since(since_utc: datetime) -> list[Task]:
+    with get_session() as s:
+        q = select(Task).where(Task.status == TaskStatus.DONE, Task.completed_at >= since_utc)
+        return list(s.exec(q).all())
+
+
+def count_open_due_after(cutoff_utc: datetime) -> int:
+    with get_session() as s:
+        q = select(Task).where(Task.status == TaskStatus.OPEN, Task.due_at > cutoff_utc)
+        return len(s.exec(q).all())

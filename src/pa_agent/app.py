@@ -15,6 +15,7 @@ from .bot.handlers import register_handlers
 from .config import Settings
 from .db import init_db
 from .llm import ClaudeLLM
+from .scheduler import build_scheduler
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +56,11 @@ async def run(settings: Settings) -> None:
     init_db(settings.database_url)
     app, api = create_app(settings)
     log.info("Starting Teams PA Agent v%s (transport=%s, port=%s)", __version__, settings.transport, settings.port)
+
+    scheduler = build_scheduler(app, settings)
+    scheduler.start()
+    for job in scheduler.get_jobs():
+        log.info("Scheduled %s: next run %s", job.name, job.next_run_time)
 
     if settings.transport == "socket":
         # Socket Mode has no inbound HTTP server, so serve /health separately.

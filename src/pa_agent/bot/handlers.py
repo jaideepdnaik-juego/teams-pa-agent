@@ -14,6 +14,7 @@ from ..config import Settings
 from ..db import repo
 from ..eta.capture import ack_text, capture_eta
 from ..eta.extract import looks_like_commitment
+from ..eta.followup import eod_sweep
 from ..llm import LLM, LLMError
 from .activity import base_conversation_id, thread_root
 from .commands import HELP_TEXT, parse_command
@@ -169,6 +170,17 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
             await ctx.send(handle_done(activity, text, settings, addressed=True))
         elif cmd.name == "mytasks":
             await ctx.send(my_tasks_text(activity.from_.aad_object_id, settings))
+        elif cmd.name == "eod":
+            if activity.from_.aad_object_id not in settings.admin_ids:
+                await ctx.send("Only PA admins (PA_ADMIN_IDS) can run the EOD sweep.")
+                return
+            await ctx.send("Running the EOD sweep now…")
+
+            async def run_sweep() -> None:
+                report = await eod_sweep(app, settings)
+                await ctx.send(f"EOD sweep finished: {report}.")
+
+            spawn(run_sweep(), "eod-sweep-manual")
         elif cmd.name == "whoami":
             user = activity.from_
             await ctx.send(

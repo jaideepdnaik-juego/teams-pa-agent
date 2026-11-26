@@ -34,3 +34,26 @@ class FakeContext:
 
     async def reply(self, message):
         self.sent.append(("reply", message))
+
+
+class FakeApp:
+    """Records proactive sends (App.send / App.reply). Conversation ids in `fail_for` raise."""
+
+    def __init__(self, fail_for: set[str] | None = None):
+        self.sent: list[dict] = []
+        self.fail_for = fail_for or set()
+
+    def _text(self, activity) -> str:
+        return activity if isinstance(activity, str) else activity.text
+
+    async def send(self, conversation_id, activity, *, service_url=None):
+        if conversation_id in self.fail_for:
+            raise RuntimeError("send failed")
+        self.sent.append(dict(kind="send", conv=conversation_id, thread=None, text=self._text(activity),
+                              activity=activity, service_url=service_url))
+
+    async def reply(self, conversation_id, message_id, activity, *, service_url=None):
+        if conversation_id in self.fail_for:
+            raise RuntimeError("reply failed")
+        self.sent.append(dict(kind="reply", conv=conversation_id, thread=message_id, text=self._text(activity),
+                              activity=activity, service_url=service_url))

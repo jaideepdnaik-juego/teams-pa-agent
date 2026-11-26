@@ -12,7 +12,8 @@ HELP_TEXT = (
     "- **ping**: check that I'm alive\n"
     "- **aicheck**: check that my Claude connection works\n"
     "- **mytasks**: list your open tasks\n"
-    "- **done <id>**: mark a task as finished (or just reply **done** in the thread)\n\n"
+    "- **done <id>**: mark a task as finished (or just reply **done** in the thread)\n"
+    "- **eod**: (admins) run the end-of-day follow-up now\n\n"
     "When someone writes an ETA like _\"I'll share the build by 5pm\"_ in a chat or channel I'm in, "
     "I track it and follow up at end of day if it's overdue.\n\n"
     "_Coming soon: client-call reminders, MOMs and task assignment._"
@@ -25,7 +26,7 @@ class Command:
     args: str = ""
 
 
-_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck", "done", "mytasks", "tasks"}
+_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck", "done", "mytasks", "tasks", "eod"}
 _ALIASES = {"hello": "help", "hi": "help", "tasks": "mytasks"}
 
 
