@@ -36,7 +36,7 @@ appPackage/       Teams app manifest and icons
 🚧 Under active development.
 
 - [x] Bot skeleton (help / whoami / ping / aicheck), Docker, tunnel, Teams manifest, Claude, database
-- [ ] ETA capture + EOD follow-ups
+- [x] ETA capture + EOD follow-ups (`done` / `mytasks` / admin `eod`)
 - [ ] Task assignment via chat
 - [ ] Weekly client-call reminders
 - [ ] MOMs from meeting transcripts

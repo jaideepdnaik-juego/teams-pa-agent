@@ -76,9 +76,36 @@ Send the bot a direct message:
 
 In a channel, @mention it: `@PA Agent help`.
 
+## 7. ETA capture and EOD follow-ups
+
+Once the bot is in a channel or group chat (and the read permission was approved), it reads messages there and picks up commitments such as *"I'll share the build by 5pm"*, *"will push the fix tomorrow noon"* or *"@Ravi will send the APK by EOD"*.
+
+- Only messages with both a commitment word ("I'll", "will", "by", "ETA"...) and a time word ("5pm", "EOD", "tomorrow", "Friday"...) are sent to Claude (Haiku). Everything else costs nothing.
+- Relative times resolve in `TIMEZONE`. "EOD" and a bare day ("by Friday") mean `EOD_TIME` on that day.
+- A captured ETA gets a one-line **📌 Noted** reply (in the channel thread, or quoting the chat message). Set `ETA_ACK=off` to capture silently.
+- To close a task, reply **done** in the same thread/chat, or send **done 12** to the bot. **mytasks** lists your open tasks.
+- At `EOD_TIME` on `WORKDAYS`, owners of overdue tasks are reminded, at most once a day:
+  - by **DM** if they have ever messaged the bot 1:1 (ask everyone to say `hi` to the bot once),
+  - otherwise by an **@mention in the original thread/chat**.
+- Everyone in `PA_ADMIN_IDS` gets an **EOD summary** by DM. Admins must have messaged the bot 1:1 at least once.
+
+Settings (in `.env`, then `docker compose up -d`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ETA_CAPTURE` | `true` | Turn ETA pickup on/off |
+| `ETA_ACK` | `reply` | `reply` = short "Noted" reply, `off` = silent |
+| `ETA_MIN_CONFIDENCE` | `0.7` | Ignore extractions Claude is less sure about |
+| `EOD_TIME` / `WORKDAYS` | `18:30` / `mon-fri` | When the follow-up runs (e.g. `mon-sat`) |
+
+**Try it:** in a test channel write `I'll share the build by <a time 2 minutes from now>`. You should get a 📌 reply. Then DM the bot `mytasks`, wait for the time to pass, and send `eod` (admins only) to run the follow-up immediately instead of waiting for `EOD_TIME`.
+
 ## Troubleshooting
 
 - **No reply in Teams:** check `docker compose logs bot` and the ngrok inspector. A 401 usually means a wrong `CLIENT_ID`/`CLIENT_SECRET`/`TENANT_ID`. No request at all means the endpoint URL in the bot registration doesn't match your ngrok domain.
 - **"Upload a custom app" is missing:** IT hasn't enabled custom app upload for you yet.
 - **`aicheck` fails with an auth error:** regenerate the token with `claude setup-token` and make sure the Agent SDK credit is claimed.
-- **Updating the bot:** `git pull && docker compose --profile tunnel up -d --build`. The data in `./data` is kept.
+- **ETAs in a channel are ignored:** the bot only sees un-mentioned channel/group messages if the team/chat owner approved its read permission when adding it. Check `docker compose logs bot` for "Captured ETA" lines. Run with `LOG_LEVEL=DEBUG` to see what Claude extracted from each candidate message.
+- **No EOD summary:** your ID must be in `PA_ADMIN_IDS` and you must have DMed the bot at least once. The bot logs "Admin ... has never messaged the bot 1:1" otherwise.
+- **Updating the bot:** `git pull && docker compose --profile tunnel up -d --build`. The data in `./data` is kept. There are no database migrations yet, so if an update adds a column, stop the bot and delete `data/pa_agent.db` (open tasks are lost).
+- **Running the tests:** `docker compose run --rm test`.
