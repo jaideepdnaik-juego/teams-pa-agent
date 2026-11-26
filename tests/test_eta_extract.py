@@ -131,3 +131,22 @@ async def test_extract_swallows_llm_errors():
 
 def test_schema_requires_all_fields():
     assert set(SCHEMA["required"]) == set(SCHEMA["properties"])
+
+
+async def test_resolve_when():
+    from pa_agent.eta.extract import resolve_when
+
+    llm = FakeLLM(data={"due_at_local_iso": "2026-11-27T18:30:00"})
+    due = await resolve_when(llm, "Friday", sent_at_utc=SENT_UTC, tz=IST, eod=time(18, 30))
+    assert due == datetime(2026, 11, 27, 13, 0)
+    [(_, prompt)] = llm.calls
+    assert "Thursday 2026-11-26 14:00" in prompt and '"""Friday"""' in prompt
+
+    for bad in ({"due_at_local_iso": None}, {"due_at_local_iso": "2026-11-20T10:00:00"}, {}):
+        assert await resolve_when(FakeLLM(data=bad), "x", sent_at_utc=SENT_UTC, tz=IST, eod=time(18, 30)) is None
+
+    class Boom(FakeLLM):
+        async def extract(self, *a, **kw):
+            raise LLMError("down")
+
+    assert await resolve_when(Boom(), "Friday", sent_at_utc=SENT_UTC, tz=IST, eod=time(18, 30)) is None

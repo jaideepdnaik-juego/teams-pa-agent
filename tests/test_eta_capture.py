@@ -189,3 +189,14 @@ async def test_capture_and_ack_modes(db):
     ctx = FakeContext(activity(id="13"))
     await _capture_and_ack(ctx, FakeLLM(data={"is_commitment": False}), Settings(_env_file=None), addressed=True)
     assert "didn't catch that" in ctx.sent[0][1]
+
+
+def test_plain_text_drops_only_the_bot_mention():
+    act = activity(
+        text="<at>PA Agent</at> assign UI fixes to <at>Ravi Kumar</at> by Friday",
+        entities=[
+            {"type": "mention", "text": "<at>PA Agent</at>", "mentioned": {"id": "28:bot", "name": "PA Agent"}},
+            {"type": "mention", "text": "<at>Ravi Kumar</at>", "mentioned": {"id": "29:ravi", "name": "Ravi Kumar"}},
+        ],
+    )
+    assert plain_text(act) == "assign UI fixes to Ravi Kumar by Friday"

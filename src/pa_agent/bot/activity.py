@@ -12,8 +12,17 @@ _MESSAGE_ID = re.compile(r";messageid=(\d+)")
 
 
 def plain_text(activity: MessageActivity) -> str:
-    """Message text without HTML or <at> tags ("<at>Ravi</at> will..." -> "Ravi will...")."""
-    text = _TAG.sub(" ", activity.text or "")
+    """Message text without the bot's own @mention, HTML or <at> tags.
+
+    "<at>PA Agent</at> assign X to <at>Ravi</at>" -> "assign X to Ravi". (The SDK's strip_mentions_text
+    removes every mention, which would lose the people being talked about.)
+    """
+    text = activity.text or ""
+    bot_id = activity.recipient.id if activity.recipient else None
+    for e in activity.entities or []:
+        if isinstance(e, MentionEntity) and e.mentioned and e.mentioned.id == bot_id and e.text:
+            text = text.replace(e.text, " ")
+    text = _TAG.sub(" ", text)
     return " ".join(html.unescape(text).split())
 
 

@@ -84,6 +84,14 @@ SCHEMA: dict[str, Any] = {
 }
 
 
+DUE_RULES = (
+    "the deadline as local ISO 8601 without offset (e.g. 2026-11-26T17:00:00), resolved against the "
+    "message time. EOD/today/tonight = today at EOD. tomorrow with no time = tomorrow at EOD. A weekday "
+    "with no time = the next such day at EOD. morning = 11:00, noon = 12:00, afternoon = 15:00. "
+    "'in 2 hours' = message time + 2h. A bare hour like 'by 5' = the next 5 o'clock in working hours (17:00)."
+)
+
+
 def build_prompt(text: str, speaker: str, sent_at_local: datetime, eod: time) -> str:
     return (
         f"Message time: {sent_at_local:%A %Y-%m-%d %H:%M} ({sent_at_local.tzinfo})\n"
@@ -95,13 +103,49 @@ def build_prompt(text: str, speaker: str, sent_at_local: datetime, eod: time) ->
         "questions, requests to others, things already done, or plans with no time.\n"
         '- task_title: short imperative summary, at most 8 words, e.g. "Share the build".\n'
         '- owner: "speaker" if the speaker commits, otherwise the committed person\'s name as written.\n'
-        "- due_at_local_iso: the deadline as local ISO 8601 without offset (e.g. 2026-11-26T17:00:00), "
-        "resolved against the message time. EOD/today/tonight = today at EOD. tomorrow with no time = "
-        "tomorrow at EOD. A weekday with no time = the next such day at EOD. morning = 11:00, noon = 12:00, "
-        "afternoon = 15:00. 'in 2 hours' = message time + 2h. A bare hour like 'by 5' = the next 5 o'clock "
-        "in working hours (17:00). null if there is no deadline.\n"
+        f"- due_at_local_iso: {DUE_RULES} null if there is no deadline.\n"
         "- confidence: 0 to 1."
     )
+
+
+WHEN_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"due_at_local_iso": {"type": ["string", "null"]}},
+    "required": ["due_at_local_iso"],
+    "additionalProperties": False,
+}
+
+
+def _check_due(raw: Any, sent_at_utc: datetime, tz: ZoneInfo) -> datetime | None:
+    """Parse a model-provided local ISO time; None if missing, invalid, in the past or absurdly far out."""
+    if not raw:
+        return None
+    try:
+        due_utc = to_naive_utc(datetime.fromisoformat(str(raw)), tz)
+    except ValueError:
+        return None
+    if due_utc < sent_at_utc - PAST_GRACE or due_utc > sent_at_utc + MAX_HORIZON:
+        return None
+    return due_utc
+
+
+async def resolve_when(
+    llm: LLM, phrase: str, *, sent_at_utc: datetime, tz: ZoneInfo, eod: time
+) -> datetime | None:
+    """Turn a deadline phrase ("Friday", "tomorrow 3pm", "EOD") into naive UTC with one fast-tier call."""
+    now = to_local(sent_at_utc, tz)
+    prompt = (
+        f"Current time: {now:%A %Y-%m-%d %H:%M} ({now.tzinfo})\n"
+        f"End of working day (EOD): {eod:%H:%M}\n"
+        f'Deadline phrase: """{phrase[:200]}"""\n\n'
+        f"- due_at_local_iso: {DUE_RULES} null if the phrase is not a deadline."
+    )
+    try:
+        data = await llm.extract(prompt, WHEN_SCHEMA, system="You resolve deadline phrases to dates.", tier="fast")
+    except LLMError:
+        log.warning("Deadline resolution failed", exc_info=True)
+        return None
+    return _check_due(data.get("due_at_local_iso"), sent_at_utc, tz)
 
 
 def interpret(
@@ -119,14 +163,8 @@ def interpret(
     title = " ".join(str(data.get("task_title") or "").split())[:200]
     if not title:
         return None
-    raw_due = data.get("due_at_local_iso")
-    if not raw_due:
-        return None
-    try:
-        due_utc = to_naive_utc(datetime.fromisoformat(str(raw_due)), tz)
-    except ValueError:
-        return None
-    if due_utc < sent_at_utc - PAST_GRACE or due_utc > sent_at_utc + MAX_HORIZON:
+    due_utc = _check_due(data.get("due_at_local_iso"), sent_at_utc, tz)
+    if due_utc is None:
         return None
     owner = str(data.get("owner") or "").strip()
     if owner.lower() in {"", "speaker", "me", "i", "myself", "the speaker"}:

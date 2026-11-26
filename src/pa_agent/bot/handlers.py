@@ -16,7 +16,7 @@ from ..eta.capture import ack_text, capture_eta
 from ..eta.extract import looks_like_commitment
 from ..eta.followup import eod_sweep
 from ..llm import LLM, LLMError
-from .activity import base_conversation_id, thread_root
+from .activity import base_conversation_id, plain_text, thread_root
 from .commands import HELP_TEXT, parse_command
 from .task_commands import complete_by_id, complete_in_context, my_tasks_text, parse_done
 
@@ -38,13 +38,6 @@ def spawn(coro: Coroutine[Any, Any, Any], name: str) -> asyncio.Task:
     _background.add(task)
     task.add_done_callback(_background.discard)
     return task
-
-
-def _clean_text(activity: MessageActivity) -> str:
-    """Message text with any @mention tags of the bot removed."""
-    if activity.recipient:
-        activity.strip_mentions_text()
-    return (activity.text or "").strip()
 
 
 def remember(activity) -> None:
@@ -131,7 +124,7 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
         conv = activity.conversation
         is_personal = (conv.conversation_type or "personal") == "personal"
         addressed = is_personal or activity.is_recipient_mentioned()
-        text = _clean_text(activity)
+        text = plain_text(activity)
 
         if not addressed:
             # Channel/group message not aimed at the bot: a "done" marker, or maybe an ETA.
