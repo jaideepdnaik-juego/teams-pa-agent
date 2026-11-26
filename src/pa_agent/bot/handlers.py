@@ -19,8 +19,16 @@ from ..llm import LLM, LLMError
 from .activity import base_conversation_id, mentioned_accounts, plain_text, thread_root
 from .assign import assign_task
 from .commands import HELP_TEXT, parse_command
-from .people import MemberLookup, enrich_mentions
-from .task_commands import complete_by_id, complete_in_context, my_tasks_text, parse_done
+from .people import MemberLookup, enrich_mentions, resolve_person
+from .task_commands import (
+    cancel_by_id,
+    complete_by_id,
+    complete_in_context,
+    my_tasks_text,
+    parse_done,
+    reschedule,
+    tasks_of_text,
+)
 
 log = logging.getLogger(__name__)
 
@@ -188,6 +196,21 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
             await ctx.send(handle_done(activity, text, settings, addressed=True))
         elif cmd.name == "mytasks":
             await ctx.send(my_tasks_text(activity.from_.aad_object_id, settings))
+        elif cmd.name == "tasks":
+            if not cmd.args:
+                await ctx.send(my_tasks_text(activity.from_.aad_object_id, settings))
+                return
+            mentioned = await enrich_mentions(mentioned_accounts(activity), member_lookup(ctx))
+            who = resolve_person(cmd.args, activity.from_, mentioned)
+            await ctx.send(who if isinstance(who, str) else tasks_of_text(who.aad_id, who.name, settings))
+        elif cmd.name == "cancel":
+            await ctx.send(cancel_by_id(cmd.args, activity.from_.aad_object_id, settings))
+        elif cmd.name == "reschedule":
+
+            async def run_reschedule() -> None:
+                await ctx.send(await reschedule(cmd.args, activity.from_.aad_object_id, llm, settings))
+
+            spawn(run_reschedule(), "reschedule")
         elif cmd.name == "assign":
             spawn(_assign(ctx, app, text, llm, settings), "assign")
         elif cmd.name == "eod":

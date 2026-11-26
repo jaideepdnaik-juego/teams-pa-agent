@@ -47,7 +47,10 @@ def test_parse_done(text, expected):
 def test_parse_task_commands():
     assert parse_command("done 12").name == "done"
     assert parse_command("mytasks").name == "mytasks"
-    assert parse_command("tasks").name == "mytasks"
+    assert parse_command("tasks").name == "tasks"  # "tasks" alone lists mine; "tasks @Ravi" lists Ravi's
+    assert parse_command("tasks @Ravi").args == "@Ravi"
+    assert parse_command("reschedule 12 Monday").name == "reschedule"
+    assert parse_command("cancel #12").args == "#12"
     assert parse_command("My tasks please").name == "mytasks"
 
 
@@ -128,3 +131,43 @@ def test_handle_done_in_personal_chat_uses_all_tasks(db, settings):
     t = add("Share the build")
     act = _msg("done", conv="a:dm", ctype="personal")
     assert handle_done(act, "done", settings, addressed=True).startswith(f"✅ Closed #{t.id}")
+
+
+def test_cancel(db, settings):
+    from pa_agent.bot.task_commands import cancel_by_id
+
+    t = add("Share the build", created_by_aad_id="aad-priya")
+    assert "which task" in cancel_by_id("", "aad-ravi", settings)
+    assert "can't find task #999" in cancel_by_id("999", "aad-ravi", settings)
+    assert "can cancel it" in cancel_by_id(str(t.id), "aad-stranger", settings)
+    assert cancel_by_id(f"#{t.id}", "aad-priya", settings) == f"🗑️ Cancelled #{t.id}: **Share the build**."
+    assert repo.get_task(t.id).status == TaskStatus.CANCELLED
+    assert "already cancelled" in cancel_by_id(str(t.id), "aad-ravi", settings)
+    assert repo.open_tasks_for("aad-ravi") == []
+
+
+async def test_reschedule(db, settings):
+    from pa_agent.bot.task_commands import RESCHEDULE_USAGE, reschedule
+    from tests.fakes import FakeLLM
+
+    t = add("Share the build")
+    monday = FakeLLM(data={"due_at_local_iso": "2026-11-30T12:00:00"})
+    assert await reschedule("Monday", "aad-ravi", monday, settings, NOW) == RESCHEDULE_USAGE
+    assert "can reschedule it" in await reschedule(f"{t.id} Monday", "aad-stranger", monday, settings, NOW)
+    assert "isn't configured" in await reschedule(f"{t.id} Monday", "aad-ravi", None, settings, NOW)
+    bad = FakeLLM(data={"due_at_local_iso": None})
+    assert "couldn't work out the deadline \"someday\"" in await reschedule(f"{t.id} someday", "aad-ravi", bad, settings, NOW)
+
+    reply = await reschedule(f"#{t.id} to Monday noon", "aad-ravi", monday, settings, NOW)
+    assert reply == f"🗓️ Moved #{t.id} **Share the build** to Mon 30 Nov 12:00 PM."
+    assert '"""Monday noon"""' in monday.calls[-1][1]
+    assert repo.get_task(t.id).due_at == datetime(2026, 11, 30, 6, 30)
+
+
+def test_tasks_of_text(db, settings):
+    from pa_agent.bot.task_commands import tasks_of_text
+
+    assert tasks_of_text("aad-ravi", "Ravi Kumar", settings) == "Ravi Kumar has no open tasks."
+    t = add("Share the build")
+    text = tasks_of_text("aad-ravi", "Ravi Kumar", settings, NOW)
+    assert text.startswith("**Ravi Kumar's open tasks (1)**") and f"**#{t.id}** Share the build" in text

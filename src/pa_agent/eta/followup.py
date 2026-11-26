@@ -64,7 +64,7 @@ def dm_text(name: str, tasks: list[Task], settings: Settings, now: datetime) -> 
     noun = "this is" if len(tasks) == 1 else "these are"
     return (
         f"⏰ Hi {first}, {noun} past the ETA:\n\n{lines}\n\n"
-        "Reply **done <id>** when finished, or let the team know the new ETA."
+        "Reply **done <id>** when finished, or **reschedule <id> <when>** if the ETA changed."
     )
 
 
@@ -85,7 +85,7 @@ def in_chat_activity(tasks: list[Task], settings: Settings, now: datetime) -> Me
         else:
             msg.add_text(f"**{name or 'Someone'}**")
         msg.add_text(", past the ETA:\n\n" + "\n".join(_task_line(t, settings, now) for t in owned))
-    msg.add_text("\n\nReply **done** here when finished.")
+    msg.add_text("\n\nReply **done** here when finished, or **reschedule <id> <when>** if the ETA changed.")
     return msg
 
 

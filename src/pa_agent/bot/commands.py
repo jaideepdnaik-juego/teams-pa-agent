@@ -11,12 +11,16 @@ HELP_TEXT = (
     "- **whoami**: show your Teams IDs (useful for setup)\n"
     "- **ping**: check that I'm alive\n"
     "- **aicheck**: check that my Claude connection works\n"
-    "- **mytasks**: list your open tasks\n"
+    "- **assign <what> to <who> by <when>**: create a task for someone, "
+    "e.g. _assign UI fixes to @Ravi by Friday_\n"
+    "- **mytasks**: list your open tasks; **tasks @someone**: list theirs\n"
     "- **done <id>**: mark a task as finished (or just reply **done** in the thread)\n"
+    "- **reschedule <id> <when>**: change a deadline, e.g. _reschedule 12 Monday noon_\n"
+    "- **cancel <id>**: drop a task that's no longer needed\n"
     "- **eod**: (admins) run the end-of-day follow-up now\n\n"
     "When someone writes an ETA like _\"I'll share the build by 5pm\"_ in a chat or channel I'm in, "
     "I track it and follow up at end of day if it's overdue.\n\n"
-    "_Coming soon: client-call reminders, MOMs and task assignment._"
+    "_Coming soon: client-call reminders and MOMs._"
 )
 
 
@@ -26,8 +30,11 @@ class Command:
     args: str = ""
 
 
-_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck", "done", "mytasks", "tasks", "eod", "assign"}
-_ALIASES = {"hello": "help", "hi": "help", "tasks": "mytasks"}
+_KNOWN = {
+    "help", "whoami", "ping", "hello", "hi", "aicheck",
+    "done", "mytasks", "tasks", "eod", "assign", "reschedule", "cancel",
+}
+_ALIASES = {"hello": "help", "hi": "help"}
 
 
 def parse_command(text: str | None) -> Command | None:

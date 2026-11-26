@@ -100,6 +100,17 @@ def set_task_status(task_id: int, status: TaskStatus, at: datetime | None = None
         return t
 
 
+def update_task_due(task_id: int, due_at: datetime | None) -> Task | None:
+    with get_session() as s:
+        t = s.get(Task, task_id)
+        if not t:
+            return None
+        t.due_at = due_at
+        s.add(t)
+        s.commit()
+        return t
+
+
 def record_followup(task_id: int, at: datetime | None = None) -> None:
     with get_session() as s:
         t = s.get(Task, task_id)
