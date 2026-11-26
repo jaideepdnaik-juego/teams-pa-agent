@@ -1,0 +1,33 @@
+[project]
+name = "teams-pa-agent"
+version = "0.1.0"
+description = "An AI project-analyst agent for Microsoft Teams: ETA follow-ups, call reminders, MOMs and task assignment."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "microsoft-teams-apps>=2.2,<3",
+    "claude-agent-sdk>=0.2,<0.3",
+    "pydantic-settings>=2.4",
+    "sqlmodel>=0.0.22",
+    "apscheduler>=3.10,<4",
+    "python-dateutil>=2.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"

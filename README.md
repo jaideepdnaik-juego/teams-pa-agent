@@ -1,0 +1,36 @@
+# Teams PA Agent
+
+An AI **project-analyst agent** for Microsoft Teams. It runs locally in Docker and acts as a bot in your Teams chats and channels.
+
+## What it does (MVP)
+
+| Feature | What happens |
+|---|---|
+| **ETA follow-ups** | Picks up commitments like "I'll share the build by 5pm" from chat, tracks them, and nudges owners at EOD if they're overdue |
+| **Client-call reminders** | Weekly reminders before recurring client calls, with a short pre-call brief of open items |
+| **MOMs** | After a Teams meeting, pulls the transcript and posts Minutes of Meeting with decisions and action items |
+| **Task assignment** | `@PA assign UI fixes to Ravi by Friday` creates the task and notifies Ravi |
+
+## How it's built
+
+```
+Teams  ⇄  bot (Python, Microsoft Teams SDK)  ⇄  Claude (Agent SDK, your Claude subscription)
+                    │
+                    ├── scheduler (APScheduler): EOD sweep, reminders, transcript polling
+                    └── SQLite: tasks, ETAs, meetings, MOMs
+```
+
+Everything runs in `docker compose` on your machine. No cloud hosting is needed.
+
+## Repository layout
+
+```
+src/pa_agent/     application code
+tests/            unit tests
+docs/             setup guides
+appPackage/       Teams app manifest and icons
+```
+
+## Status
+
+🚧 Under active development. See `docs/SETUP.md` once it lands for the step-by-step install.
