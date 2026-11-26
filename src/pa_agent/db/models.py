@@ -73,24 +73,37 @@ class ClientCall(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     name: str
-    conversation_id: str  # where to post the reminder
+    # Chat/channel the call was set up in; its open tasks go into the brief ("" = none, use attendees' tasks).
+    conversation_id: str = ""
     weekday: int  # 0 = Monday ... 6 = Sunday
     start_time: time  # local time (settings.timezone)
     remind_minutes_before: int = 30
+    created_by_aad_id: str | None = None
+    attendee_aad_ids: str = ""  # comma-separated Entra ids who get the reminder DM (plus the creator)
+    last_reminded_at: NaiveDatetime | None = None
     active: bool = True
     created_at: NaiveDatetime = Field(default_factory=utcnow)
+
+    @property
+    def recipients(self) -> list[str]:
+        ids = [self.created_by_aad_id or ""] + self.attendee_aad_ids.split(",")
+        return list(dict.fromkeys(i.strip() for i in ids if i.strip()))
 
 
 class Meeting(SQLModel, table=True):
     """A Teams meeting whose transcript we turn into a MOM."""
 
     id: int | None = Field(default=None, primary_key=True)
-    online_meeting_id: str | None = Field(default=None, index=True)
+    teams_meeting_id: str | None = Field(default=None, index=True)  # base64 id from Teams events/channel data
+    online_meeting_id: str | None = Field(default=None, index=True)  # Graph onlineMeeting id
+    organizer_aad_id: str | None = None
     chat_id: str | None = Field(default=None, index=True)  # meeting chat conversation ID
     subject: str = ""
     started_at: NaiveDatetime | None = None
     ended_at: NaiveDatetime | None = None
+    requested_by_aad_id: str | None = None  # someone asked for the MOM with the "mom" command
     transcript_id: str | None = None
     mom_text: str | None = None
     mom_posted_at: NaiveDatetime | None = None
+    gave_up_at: NaiveDatetime | None = None  # no transcript appeared in time
     created_at: NaiveDatetime = Field(default_factory=utcnow)
