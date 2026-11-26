@@ -9,7 +9,8 @@ HELP_TEXT = (
     "Hi! I'm your **Project Analyst** bot. Here's what I can do:\n\n"
     "- **help**: show this message\n"
     "- **whoami**: show your Teams IDs (useful for setup)\n"
-    "- **ping**: check that I'm alive\n\n"
+    "- **ping**: check that I'm alive\n"
+    "- **aicheck**: check that my Claude connection works\n\n"
     "_More is coming soon: ETA follow-ups, client-call reminders, MOMs and task assignment._"
 )
 
@@ -20,7 +21,7 @@ class Command:
     args: str = ""
 
 
-_KNOWN = {"help", "whoami", "ping", "hello", "hi"}
+_KNOWN = {"help", "whoami", "ping", "hello", "hi", "aicheck"}
 
 
 def parse_command(text: str | None) -> Command | None:

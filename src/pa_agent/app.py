@@ -13,6 +13,7 @@ from microsoft_teams.apps.http.fastapi_adapter import FastAPIAdapter
 from . import __version__
 from .bot.handlers import register_handlers
 from .config import Settings
+from .llm import ClaudeLLM
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +40,8 @@ def create_app(settings: Settings) -> tuple[App, FastAPI]:
         app = App(socket_mode=True, **creds)
     else:
         app = App(http_server_adapter=FastAPIAdapter(app=api), **creds)
-    register_handlers(app)
+    llm = ClaudeLLM(settings) if settings.claude_configured else None
+    register_handlers(app, llm)
     return app, api
 
 

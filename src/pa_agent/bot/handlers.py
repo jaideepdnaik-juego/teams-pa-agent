@@ -7,6 +7,7 @@ import logging
 from microsoft_teams.api import InstalledActivity, MessageActivity
 from microsoft_teams.apps import ActivityContext, App
 
+from ..llm import LLM, LLMError
 from .commands import HELP_TEXT, parse_command
 
 log = logging.getLogger(__name__)
@@ -19,7 +20,7 @@ def _clean_text(activity: MessageActivity) -> str:
     return (activity.text or "").strip()
 
 
-def register_handlers(app: App) -> None:
+def register_handlers(app: App, llm: LLM | None) -> None:
     @app.on_install_add
     async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
         log.info("Installed in conversation %s", ctx.activity.conversation.id)
@@ -46,6 +47,16 @@ def register_handlers(app: App) -> None:
             await ctx.send(HELP_TEXT)
         elif cmd.name == "ping":
             await ctx.send("pong 🏓")
+        elif cmd.name == "aicheck":
+            if llm is None:
+                await ctx.send("Claude isn't configured yet. Set CLAUDE_CODE_OAUTH_TOKEN in .env.")
+                return
+            try:
+                reply = await llm.complete("Reply with one short, friendly sentence confirming you're online.")
+                await ctx.send(f"✅ Claude is connected: _{reply}_")
+            except LLMError as e:
+                log.exception("aicheck failed")
+                await ctx.send(f"❌ Claude call failed: {e}")
         elif cmd.name == "whoami":
             user = activity.from_
             await ctx.send(

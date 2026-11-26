@@ -34,7 +34,8 @@
           "commands": [
             { "title": "help", "description": "What can PA Agent do?" },
             { "title": "whoami", "description": "Show your Teams IDs" },
-            { "title": "ping", "description": "Check the bot is alive" }
+            { "title": "ping", "description": "Check the bot is alive" },
+            { "title": "aicheck", "description": "Check the Claude connection" }
           ]
         }
       ]
