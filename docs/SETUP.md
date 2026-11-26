@@ -162,10 +162,17 @@ Set up a call once, preferably in the project's channel or chat:
 Microsoft 365 Agents Playground is a local Teams-style chat window that talks to the bot on `localhost`. It needs no bot registration and no IT approval, which makes it handy for demos and for trying commands.
 
 1. Leave `CLIENT_ID` and `CLIENT_SECRET` empty and set `DEV_ALLOW_UNAUTHENTICATED=true`. The bot ignores this switch whenever real credentials are set.
-2. Start the bot in Docker. The Playground calls back to `localhost:56150`, so the container needs a port-forward to the host (see `docs/development-2026-11-27-session-summary.md`), or run the bot outside Docker.
+2. Start the bot in Docker. The bot replies to the Playground at `localhost:56150`, which inside the container is the container itself, so `scripts/playground_forward.py` forwards that port to the host:
+   ```bash
+   docker run -d --name pa-demo -p 3978:3978 --env-file .env -e DEV_ALLOW_UNAUTHENTICATED=true \
+     -v "$PWD/scripts:/scripts" --entrypoint sh teams-pa-agent-bot \
+     -c "python /scripts/playground_forward.py 56150 & exec python -m pa_agent"
+   ```
 3. Run `npx @microsoft/m365agentsplayground@0.2.30 -e http://localhost:3978/api/messages -c msteams` and open http://127.0.0.1:56150.
 
-Proactive messages (EOD DMs, call reminders) and MOMs can't be shown there; they need real Teams.
+What the Playground can't show:
+- **Messages that don't address the bot.** It only forwards messages in the 1:1 chat or with an @mention, so send ETAs that way.
+- **Proactive messages** (EOD DMs and summaries, call reminders, MOMs). The SDK needs real bot credentials to start a conversation, so `eod` reports these as failed there. They need real Teams.
 
 ## Troubleshooting
 
