@@ -8,7 +8,7 @@ dependencies = [
     "microsoft-teams-apps>=2.2,<3",
     "claude-agent-sdk>=0.2,<0.3",
     "pydantic-settings>=2.4",
-    "sqlmodel>=0.0.22",
+    "sqlmodel>=0.0.24",
     "apscheduler>=3.10,<4",
     "python-dateutil>=2.9",
 ]

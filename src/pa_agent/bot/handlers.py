@@ -7,6 +7,7 @@ import logging
 from microsoft_teams.api import InstalledActivity, MessageActivity
 from microsoft_teams.apps import ActivityContext, App
 
+from ..db import repo
 from ..llm import LLM, LLMError
 from .commands import HELP_TEXT, parse_command
 
@@ -20,15 +21,45 @@ def _clean_text(activity: MessageActivity) -> str:
     return (activity.text or "").strip()
 
 
+def remember(activity) -> None:
+    """Store the user and conversation so the bot can message them proactively later."""
+    try:
+        conv = activity.conversation
+        ctype = conv.conversation_type or "personal"
+        cd = activity.channel_data
+        team = getattr(cd, "team", None) if cd else None
+        channel = getattr(cd, "channel", None) if cd else None
+        repo.upsert_conversation(
+            conv.id,
+            ctype,
+            name=getattr(conv, "name", None) or getattr(channel, "name", None),
+            team_id=getattr(team, "id", None),
+            channel_id=getattr(channel, "id", None),
+            service_url=activity.service_url,
+        )
+        user = activity.from_
+        if user and user.aad_object_id:
+            repo.upsert_person(
+                user.aad_object_id,
+                user.name or "",
+                teams_id=user.id,
+                personal_conversation_id=conv.id if ctype == "personal" else None,
+            )
+    except Exception:  # never let bookkeeping break a reply
+        log.exception("Failed to record conversation/person")
+
+
 def register_handlers(app: App, llm: LLM | None) -> None:
     @app.on_install_add
     async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
         log.info("Installed in conversation %s", ctx.activity.conversation.id)
+        remember(ctx.activity)
         await ctx.send(HELP_TEXT)
 
     @app.on_message
     async def on_message(ctx: ActivityContext[MessageActivity]) -> None:
         activity = ctx.activity
+        remember(activity)
         conv = activity.conversation
         is_personal = (conv.conversation_type or "personal") == "personal"
         addressed = is_personal or activity.is_recipient_mentioned()

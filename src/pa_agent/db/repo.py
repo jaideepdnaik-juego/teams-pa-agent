@@ -1,0 +1,105 @@
+"""Small, focused data-access helpers used by the bot and the scheduler."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlmodel import select
+
+from .engine import get_session
+from .models import Conversation, Person, Task, TaskStatus, utcnow
+
+
+def upsert_person(
+    aad_id: str, name: str = "", teams_id: str | None = None, personal_conversation_id: str | None = None
+) -> Person:
+    with get_session() as s:
+        p = s.get(Person, aad_id) or Person(aad_id=aad_id)
+        if name:
+            p.name = name
+        if teams_id:
+            p.teams_id = teams_id
+        if personal_conversation_id:
+            p.personal_conversation_id = personal_conversation_id
+        p.updated_at = utcnow()
+        s.add(p)
+        s.commit()
+        return p
+
+
+def upsert_conversation(
+    conv_id: str,
+    type_: str,
+    name: str | None = None,
+    team_id: str | None = None,
+    channel_id: str | None = None,
+    service_url: str | None = None,
+) -> Conversation:
+    with get_session() as s:
+        c = s.get(Conversation, conv_id) or Conversation(id=conv_id, type=type_)
+        c.type = type_ or c.type
+        c.name = name or c.name
+        c.team_id = team_id or c.team_id
+        c.channel_id = channel_id or c.channel_id
+        c.service_url = service_url or c.service_url
+        c.updated_at = utcnow()
+        s.add(c)
+        s.commit()
+        return c
+
+
+def get_person(aad_id: str) -> Person | None:
+    with get_session() as s:
+        return s.get(Person, aad_id)
+
+
+def find_people_by_name(fragment: str) -> list[Person]:
+    frag = fragment.strip().lower()
+    with get_session() as s:
+        return [p for p in s.exec(select(Person)).all() if frag and frag in p.name.lower()]
+
+
+def add_task(task: Task) -> Task:
+    with get_session() as s:
+        s.add(task)
+        s.commit()
+        s.refresh(task)
+        return task
+
+
+def open_tasks_due_before(cutoff_utc: datetime) -> list[Task]:
+    with get_session() as s:
+        q = (
+            select(Task)
+            .where(Task.status == TaskStatus.OPEN, Task.due_at.is_not(None), Task.due_at <= cutoff_utc)
+            .order_by(Task.due_at)
+        )
+        return list(s.exec(q).all())
+
+
+def open_tasks_for(owner_aad_id: str) -> list[Task]:
+    with get_session() as s:
+        q = select(Task).where(Task.status == TaskStatus.OPEN, Task.owner_aad_id == owner_aad_id)
+        return list(s.exec(q.order_by(Task.due_at)).all())
+
+
+def set_task_status(task_id: int, status: TaskStatus) -> Task | None:
+    with get_session() as s:
+        t = s.get(Task, task_id)
+        if not t:
+            return None
+        t.status = status
+        t.completed_at = utcnow() if status != TaskStatus.OPEN else None
+        s.add(t)
+        s.commit()
+        return t
+
+
+def record_followup(task_id: int) -> None:
+    with get_session() as s:
+        t = s.get(Task, task_id)
+        if t:
+            t.followups_sent += 1
+            t.last_followup_at = utcnow()
+            s.add(t)
+            s.commit()

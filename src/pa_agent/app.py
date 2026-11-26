@@ -13,6 +13,7 @@ from microsoft_teams.apps.http.fastapi_adapter import FastAPIAdapter
 from . import __version__
 from .bot.handlers import register_handlers
 from .config import Settings
+from .db import init_db
 from .llm import ClaudeLLM
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ async def run(settings: Settings) -> None:
     if not settings.claude_configured:
         log.warning("No CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY: AI features are disabled.")
 
+    init_db(settings.database_url)
     app, api = create_app(settings)
     log.info("Starting Teams PA Agent v%s (transport=%s, port=%s)", __version__, settings.transport, settings.port)
 
