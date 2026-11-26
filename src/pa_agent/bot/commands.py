@@ -19,10 +19,11 @@ HELP_TEXT = (
     "- **cancel <id>**: drop a task that's no longer needed\n"
     "- **addcall <name> every <day> <time> with @people**: weekly client call; I DM a brief before it\n"
     "- **calls** / **removecall <id>**: list or remove client calls\n"
+    "- **mom**: (in a meeting's chat) DM the minutes of that meeting; I also do this automatically "
+    "when a meeting I'm in ends with transcription on\n"
     "- **eod**: (admins) run the end-of-day follow-up now\n\n"
     "When someone writes an ETA like _\"I'll share the build by 5pm\"_ in a chat or channel I'm in, "
-    "I track it and follow up at end of day if it's overdue.\n\n"
-    "_Coming soon: MOMs._"
+    "I track it and follow up at end of day if it's overdue."
 )
 
 
@@ -35,9 +36,9 @@ class Command:
 _KNOWN = {
     "help", "whoami", "ping", "hello", "hi", "aicheck",
     "done", "mytasks", "tasks", "eod", "assign", "reschedule", "cancel",
-    "addcall", "calls", "removecall",
+    "addcall", "calls", "removecall", "mom", "minutes",
 }
-_ALIASES = {"hello": "help", "hi": "help"}
+_ALIASES = {"hello": "help", "hi": "help", "minutes": "mom"}
 
 
 def parse_command(text: str | None) -> Command | None:

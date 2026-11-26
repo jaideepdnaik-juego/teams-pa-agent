@@ -7,12 +7,22 @@ import logging
 from collections.abc import Coroutine
 from typing import Any
 
-from microsoft_teams.api import InstalledActivity, MessageActivity
+from microsoft_teams.api import (
+    InstalledActivity,
+    MeetingEndEventActivity,
+    MeetingStartEventActivity,
+    MessageActivity,
+)
 from microsoft_teams.apps import ActivityContext, App
 
 from ..calls.commands import add_call, list_calls, remove_call
 from ..config import Settings
 from ..db import repo
+from ..db.models import utcnow
+from ..mom.events import record_meeting_end, record_meeting_start, request_mom
+from ..mom.graph import GraphClient
+from ..mom.pipeline import TeamsAdapter, TeamsPort, dm, generate_mom
+from ..timeutil import aware_to_naive_utc
 from ..eta.capture import ack_text, capture_eta
 from ..eta.extract import looks_like_commitment
 from ..eta.followup import eod_sweep
@@ -144,12 +154,67 @@ async def _assign(ctx: ActivityContext[MessageActivity], app: App, text: str, ll
             await ctx.send("⚠️ I saved the task but couldn't message them. Please let them know.")
 
 
-def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
+async def handle_mom(
+    ctx: ActivityContext[MessageActivity],
+    teams: TeamsPort,
+    graph: GraphClient | None,
+    llm: LLM | None,
+    settings: Settings,
+) -> None:
+    """'mom' in a meeting chat: write the minutes now (or keep polling), and DM them."""
+    if llm is None or graph is None:
+        await ctx.send("MOMs need Claude and the bot's Teams credentials (CLIENT_ID, CLIENT_SECRET, TENANT_ID).")
+        return
+    meeting = request_mom(ctx.activity, utcnow())
+    if isinstance(meeting, str):
+        await ctx.send(meeting)
+        return
+    requester = ctx.activity.from_.aad_object_id
+    if meeting.mom_posted_at:
+        if requester and await dm(teams, requester, meeting.mom_text or ""):
+            await ctx.send("I already wrote the minutes for this meeting. I've DMed you a copy.")
+        else:
+            await ctx.send("I already wrote the minutes for this meeting, but I can't DM you: send me **hi** 1:1 first.")
+        return
+
+    await ctx.send("📝 Working on the minutes. I'll DM them when they're ready.")
+    outcome = await generate_mom(meeting, teams=teams, graph=graph, llm=llm, settings=settings)
+    if outcome.status == "posted":
+        await ctx.send(f"✅ Minutes sent by DM to {outcome.sent_to} people.")
+    elif outcome.status == "not_ready":
+        hours = f"{settings.mom_give_up_hours:g}"
+        await ctx.send(
+            "The transcript isn't available yet. Teams can take a few minutes after the meeting ends, and "
+            f"transcription must have been on. I'll keep checking for the next {hours} hours and DM the minutes."
+        )
+    else:
+        await ctx.send(f"⚠️ {outcome.message}")
+
+
+def register_handlers(app: App, llm: LLM | None, settings: Settings, graph: GraphClient | None = None) -> None:
+    teams = TeamsAdapter(app)
+
     @app.on_install_add
     async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
         log.info("Installed in conversation %s", ctx.activity.conversation.id)
         remember(ctx.activity)
         await ctx.send(HELP_TEXT)
+
+    @app.on_meeting_start
+    async def on_meeting_start(ctx: ActivityContext[MeetingStartEventActivity]) -> None:
+        v = ctx.activity.value
+        m = record_meeting_start(
+            v.id, base_conversation_id(ctx.activity.conversation.id), v.title, aware_to_naive_utc(v.start_time)
+        )
+        log.info("Meeting started: #%s %r", m.id, v.title)
+
+    @app.on_meeting_end
+    async def on_meeting_end(ctx: ActivityContext[MeetingEndEventActivity]) -> None:
+        v = ctx.activity.value
+        m = record_meeting_end(
+            v.id, base_conversation_id(ctx.activity.conversation.id), v.title, aware_to_naive_utc(v.end_time)
+        )
+        log.info("Meeting ended: #%s %r, minutes will follow once the transcript is ready", m.id, v.title)
 
     @app.on_message
     async def on_message(ctx: ActivityContext[MessageActivity]) -> None:
@@ -219,6 +284,8 @@ def register_handlers(app: App, llm: LLM | None, settings: Settings) -> None:
             await ctx.send(list_calls(settings))
         elif cmd.name == "removecall":
             await ctx.send(remove_call(cmd.args, activity.from_.aad_object_id, settings))
+        elif cmd.name == "mom":
+            spawn(handle_mom(ctx, teams, graph, llm, settings), "mom")
         elif cmd.name == "assign":
             spawn(_assign(ctx, app, text, llm, settings), "assign")
         elif cmd.name == "eod":

@@ -7,7 +7,7 @@ from datetime import datetime
 from sqlmodel import select
 
 from .engine import get_session
-from .models import ClientCall, Conversation, Person, Task, TaskStatus, utcnow
+from .models import ClientCall, Conversation, Meeting, Person, Task, TaskStatus, utcnow
 
 
 def upsert_person(
@@ -196,3 +196,42 @@ def open_tasks_for_owners(owner_aad_ids: list[str]) -> list[Task]:
     with get_session() as s:
         q = select(Task).where(Task.status == TaskStatus.OPEN, Task.owner_aad_id.in_(owner_aad_ids))
         return list(s.exec(q.order_by(Task.due_at.is_(None), Task.due_at, Task.id)).all())
+
+
+def latest_meeting(teams_meeting_id: str) -> Meeting | None:
+    with get_session() as s:
+        q = select(Meeting).where(Meeting.teams_meeting_id == teams_meeting_id).order_by(Meeting.id.desc())
+        return s.exec(q).first()
+
+
+def add_meeting(meeting: Meeting) -> Meeting:
+    with get_session() as s:
+        s.add(meeting)
+        s.commit()
+        s.refresh(meeting)
+        return meeting
+
+
+def update_meeting(meeting_id: int, **fields) -> Meeting:
+    with get_session() as s:
+        m = s.get(Meeting, meeting_id)
+        for k, v in fields.items():
+            setattr(m, k, v)
+        s.add(m)
+        s.commit()
+        s.refresh(m)
+        return m
+
+
+def meetings_awaiting_mom() -> list[Meeting]:
+    with get_session() as s:
+        q = select(Meeting).where(
+            Meeting.ended_at.is_not(None), Meeting.mom_posted_at.is_(None), Meeting.gave_up_at.is_(None)
+        )
+        return list(s.exec(q.order_by(Meeting.ended_at)).all())
+
+
+def transcript_used(transcript_id: str, except_meeting_id: int | None = None) -> bool:
+    with get_session() as s:
+        q = select(Meeting).where(Meeting.transcript_id == transcript_id, Meeting.id != except_meeting_id)
+        return s.exec(q).first() is not None

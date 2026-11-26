@@ -14,7 +14,8 @@ from . import __version__
 from .bot.handlers import register_handlers
 from .config import Settings
 from .db import init_db
-from .llm import ClaudeLLM
+from .llm import LLM, ClaudeLLM
+from .mom.graph import GraphClient, GraphError
 from .scheduler import build_scheduler
 
 log = logging.getLogger(__name__)
@@ -30,7 +31,17 @@ def _health_api() -> FastAPI:
     return api
 
 
-def create_app(settings: Settings) -> tuple[App, FastAPI]:
+def create_graph(settings: Settings) -> GraphClient | None:
+    try:
+        return GraphClient.from_settings(settings)
+    except GraphError as e:
+        log.warning("MOMs are disabled: %s", e)
+        return None
+
+
+def create_app(
+    settings: Settings, llm: LLM | None = None, graph: GraphClient | None = None
+) -> tuple[App, FastAPI]:
     """Create the Teams App plus the FastAPI app that serves /health (and /api/messages in http mode)."""
     api = _health_api()
     creds = dict(
@@ -42,8 +53,7 @@ def create_app(settings: Settings) -> tuple[App, FastAPI]:
         app = App(socket_mode=True, **creds)
     else:
         app = App(http_server_adapter=FastAPIAdapter(app=api), **creds)
-    llm = ClaudeLLM(settings) if settings.claude_configured else None
-    register_handlers(app, llm, settings)
+    register_handlers(app, llm, settings, graph)
     return app, api
 
 
@@ -54,10 +64,12 @@ async def run(settings: Settings) -> None:
         log.warning("No CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY: AI features are disabled.")
 
     init_db(settings.database_url)
-    app, api = create_app(settings)
+    llm = ClaudeLLM(settings) if settings.claude_configured else None
+    graph = create_graph(settings)
+    app, api = create_app(settings, llm, graph)
     log.info("Starting Teams PA Agent v%s (transport=%s, port=%s)", __version__, settings.transport, settings.port)
 
-    scheduler = build_scheduler(app, settings)
+    scheduler = build_scheduler(app, settings, llm, graph)
     scheduler.start()
     for job in scheduler.get_jobs():
         log.info("Scheduled %s: next run %s", job.name, job.next_run_time)

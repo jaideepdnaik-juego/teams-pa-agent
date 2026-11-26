@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     # How long before a weekly client call the attendees get their reminder DM.
     call_remind_minutes: int = Field(default=30, alias="CALL_REMIND_MINUTES")
 
+    # --- MOMs ---
+    # Who gets the minutes by DM: "attendees" (meeting chat members the bot can DM, plus admins) or "admins".
+    mom_recipients: Literal["attendees", "admins"] = Field(default="attendees", alias="MOM_RECIPIENTS")
+    # Stop waiting for a meeting's transcript this many hours after it ends.
+    mom_give_up_hours: float = Field(default=3, alias="MOM_GIVE_UP_HOURS")
+
     # --- Storage ---
     database_url: str = Field(default="sqlite:///./data/pa_agent.db", alias="DATABASE_URL")
 
