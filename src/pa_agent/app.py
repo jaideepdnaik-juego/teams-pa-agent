@@ -49,8 +49,15 @@ def create_app(
         client_secret=settings.client_secret or None,
         tenant_id=settings.tenant_id or None,
     )
+    if settings.dev_allow_unauthenticated and not settings.unauthenticated_dev_mode:
+        log.warning("DEV_ALLOW_UNAUTHENTICATED is ignored because bot credentials are configured.")
     if settings.transport == "socket":
         app = App(socket_mode=True, **creds)
+    elif settings.unauthenticated_dev_mode:
+        log.warning("DEV MODE: accepting unauthenticated requests. Use only with Agents Playground on localhost.")
+        app = App(
+            http_server_adapter=FastAPIAdapter(app=api), dangerously_allow_unauthenticated_requests=True, **creds
+        )
     else:
         app = App(http_server_adapter=FastAPIAdapter(app=api), **creds)
     register_handlers(app, llm, settings, graph)

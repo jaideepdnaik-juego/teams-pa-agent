@@ -66,6 +66,14 @@ class Settings(BaseSettings):
 
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
+    # Local testing with Microsoft 365 Agents Playground only: accept unsigned requests.
+    # Ignored (with a warning) whenever real bot credentials are configured.
+    dev_allow_unauthenticated: bool = Field(default=False, alias="DEV_ALLOW_UNAUTHENTICATED")
+
+    @property
+    def unauthenticated_dev_mode(self) -> bool:
+        return self.dev_allow_unauthenticated and not (self.client_id or self.client_secret)
+
     @field_validator("timezone")
     @classmethod
     def _valid_tz(cls, v: str) -> str:

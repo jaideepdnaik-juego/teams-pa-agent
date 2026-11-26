@@ -27,3 +27,10 @@ def test_bad_timezone(monkeypatch):
     monkeypatch.setenv("TIMEZONE", "Mars/Olympus")
     with pytest.raises(Exception):
         Settings(_env_file=None)
+
+
+def test_unauthenticated_dev_mode_needs_no_credentials():
+    assert not Settings(_env_file=None).unauthenticated_dev_mode
+    assert Settings(_env_file=None, DEV_ALLOW_UNAUTHENTICATED=True).unauthenticated_dev_mode
+    with_creds = Settings(_env_file=None, DEV_ALLOW_UNAUTHENTICATED=True, CLIENT_ID="x", CLIENT_SECRET="y")
+    assert not with_creds.unauthenticated_dev_mode

@@ -157,6 +157,16 @@ Set up a call once, preferably in the project's channel or chat:
 
 **First time:** after this update, rebuild the app package (`python scripts/build_app_package.py`) and upload it again. The version changed to 0.2.0 and the command menu now lists the new commands.
 
+## Local demo without Teams (Agents Playground)
+
+Microsoft 365 Agents Playground is a local Teams-style chat window that talks to the bot on `localhost`. It needs no bot registration and no IT approval, which makes it handy for demos and for trying commands.
+
+1. Leave `CLIENT_ID` and `CLIENT_SECRET` empty and set `DEV_ALLOW_UNAUTHENTICATED=true`. The bot ignores this switch whenever real credentials are set.
+2. Start the bot in Docker. The Playground calls back to `localhost:56150`, so the container needs a port-forward to the host (see `docs/development-2026-11-27-session-summary.md`), or run the bot outside Docker.
+3. Run `npx @microsoft/m365agentsplayground@0.2.30 -e http://localhost:3978/api/messages -c msteams` and open http://127.0.0.1:56150.
+
+Proactive messages (EOD DMs, call reminders) and MOMs can't be shown there; they need real Teams.
+
 ## Troubleshooting
 
 - **No reply in Teams:** check `docker compose logs bot` and the ngrok inspector. A 401 usually means a wrong `CLIENT_ID`/`CLIENT_SECRET`/`TENANT_ID`. No request at all means the endpoint URL in the bot registration doesn't match your ngrok domain.
