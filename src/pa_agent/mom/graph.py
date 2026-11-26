@@ -30,15 +30,26 @@ class GraphError(RuntimeError):
 def msal_token_provider(settings: Settings) -> TokenProvider:
     if not (settings.client_id and settings.client_secret and settings.tenant_id):
         raise GraphError("CLIENT_ID, CLIENT_SECRET and TENANT_ID are all needed for Microsoft Graph")
-    app = msal.ConfidentialClientApplication(
-        settings.client_id,
-        authority=f"https://login.microsoftonline.com/{settings.tenant_id}",
-        client_credential=settings.client_secret,
-    )
+    app: msal.ConfidentialClientApplication | None = None
+
+    def acquire() -> dict:
+        nonlocal app
+        if app is None:
+            # Created lazily: the constructor contacts login.microsoftonline.com and raises on a bad tenant,
+            # which must not crash the bot at startup.
+            app = msal.ConfidentialClientApplication(
+                settings.client_id,
+                authority=f"https://login.microsoftonline.com/{settings.tenant_id}",
+                client_credential=settings.client_secret,
+            )
+        # MSAL caches the token and only goes to the network when it's about to expire.
+        return app.acquire_token_for_client(scopes=SCOPE)
 
     async def token() -> str:
-        # MSAL caches the token and only goes to the network when it's about to expire.
-        result = await asyncio.to_thread(app.acquire_token_for_client, scopes=SCOPE)
+        try:
+            result = await asyncio.to_thread(acquire)
+        except Exception as e:
+            raise GraphError(f"Graph sign-in failed (check TENANT_ID / CLIENT_ID / CLIENT_SECRET): {e}") from e
         if "access_token" not in result:
             raise GraphError(f"Graph token request failed: {result.get('error_description') or result}")
         return result["access_token"]

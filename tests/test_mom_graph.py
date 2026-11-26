@@ -86,3 +86,21 @@ async def test_graph_errors_carry_status():
 def test_msal_provider_needs_credentials():
     with pytest.raises(GraphError):
         msal_token_provider(Settings(_env_file=None))
+
+
+async def test_msal_provider_is_lazy_and_wraps_errors(monkeypatch):
+    import pa_agent.mom.graph as g
+
+    created = []
+
+    class BrokenMsal:
+        def __init__(self, *a, **kw):
+            created.append(kw["authority"])
+            raise ValueError("Tenant 'z' not found")
+
+    monkeypatch.setattr(g.msal, "ConfidentialClientApplication", BrokenMsal)
+    token = msal_token_provider(Settings(_env_file=None, CLIENT_ID="a", CLIENT_SECRET="b", TENANT_ID="z"))
+    assert created == []  # nothing happens at startup
+    with pytest.raises(GraphError, match="Graph sign-in failed"):
+        await token()
+    assert created == ["https://login.microsoftonline.com/z"]
