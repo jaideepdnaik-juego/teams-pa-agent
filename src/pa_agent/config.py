@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     eod_time: time = Field(default=time(18, 30), alias="EOD_TIME")
     workdays: str = Field(default="mon-fri", alias="WORKDAYS")
 
+    # --- ETA capture ---
+    # Pick up commitments like "I'll share the build by 5pm" from chat/channel messages.
+    eta_capture: bool = Field(default=True, alias="ETA_CAPTURE")
+    # How to acknowledge a captured ETA: "reply" (short threaded reply) or "off" (silent).
+    eta_ack: Literal["reply", "off"] = Field(default="reply", alias="ETA_ACK")
+    # Extractions below this confidence (0-1) are ignored.
+    eta_min_confidence: float = Field(default=0.7, alias="ETA_MIN_CONFIDENCE")
+
     # --- Storage ---
     database_url: str = Field(default="sqlite:///./data/pa_agent.db", alias="DATABASE_URL")
 
