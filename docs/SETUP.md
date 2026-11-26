@@ -98,7 +98,26 @@ Settings (in `.env`, then `docker compose up -d`):
 | `ETA_MIN_CONFIDENCE` | `0.7` | Ignore extractions Claude is less sure about |
 | `EOD_TIME` / `WORKDAYS` | `18:30` / `mon-fri` | When the follow-up runs (e.g. `mon-sat`) |
 
+To change a deadline: **reschedule 12 Monday noon**. To drop a task: **cancel 12**. The owner, the person who created the task, and admins can do both.
+
 **Try it:** in a test channel write `I'll share the build by <a time 2 minutes from now>`. You should get a 📌 reply. Then DM the bot `mytasks`, wait for the time to pass, and send `eod` (admins only) to run the follow-up immediately instead of waiting for `EOD_TIME`.
+
+## 8. Assigning tasks
+
+Anyone can assign a task:
+
+```
+@PA Agent assign UI fixes to @Ravi by Friday
+@PA Agent assign the QA pass to me by tomorrow 3pm
+assign release notes to Ravi Kumar            (in a 1:1 chat with the bot; deadline is optional)
+```
+
+- **Who:** best is an **@mention**. A plain name works if exactly one person with that name has talked to the bot or been mentioned before. `me` assigns to yourself.
+- **When:** anything after **by** ("Friday", "EOD", "tomorrow 3pm", "30 Nov"), resolved in `TIMEZONE`. Tasks without a deadline are never nudged at EOD.
+- **How the assignee hears about it:**
+  - In a channel or group chat, the bot's confirmation @mentions them, which notifies them in Teams.
+  - From a 1:1 chat with the bot, they get a DM, but only if they have messaged the bot before. Otherwise the bot tells you it couldn't reach them.
+- Assigned tasks show up in their **mytasks** and get the same EOD follow-ups as ETAs. **tasks @Ravi** shows anyone's open tasks.
 
 ## Troubleshooting
 
